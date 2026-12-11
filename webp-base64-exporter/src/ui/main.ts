@@ -174,8 +174,8 @@ function updateSelection(message: Extract<UiMessage, { type: 'selection' }>): vo
   hasGenerated = false;
   comparison.hidden = message.count !== 1 || !selected?.exportable;
   if (message.count === 0) {
-    selectionText.textContent = 'レイヤーを1件選択してください';
-    setStatus('レイヤーを1件選択してください');
+    selectionText.textContent = 'レイヤーを選択してください';
+    setStatus('');
   } else if (message.count > 1) {
     selectionText.textContent = `${message.count}件選択中`;
     setStatus('複数のレイヤーが選択されています。1件だけ選択してください。', true);

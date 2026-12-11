@@ -10,7 +10,7 @@
   <main>
     <section aria-labelledby="selection-heading">
       <h1 id="selection-heading">選択レイヤー</h1>
-      <p id="selection">レイヤーを1件選択してください</p>
+      <p id="selection" aria-live="polite">レイヤーを選択してください</p>
     </section>
 
     <section id="comparison" aria-labelledby="comparison-heading" hidden>
@@ -64,7 +64,7 @@
         <textarea id="data-url" rows="4" readonly></textarea>
       </details>
     </section>
-    <p id="status" role="status" aria-live="polite">レイヤーを1件選択してください</p>
+    <p id="status" role="status" aria-live="polite"></p>
   </main>
 
   <dialog id="zoom-dialog" aria-labelledby="zoom-heading">

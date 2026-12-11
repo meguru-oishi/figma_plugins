@@ -94,6 +94,14 @@ const selection = (id, revision) => ({
   node: id ? { id, name: id, width: 80, height: 40, exportable: true } : null,
 });
 
+test('shows one selection prompt when the selection is cleared', () => {
+  const ui = setup();
+  ui.send(selection('A', 1));
+  ui.send(selection(null, 2));
+  assert.equal(ui.element('selection').textContent, 'レイヤーを選択してください');
+  assert.equal(ui.element('status').textContent, '');
+});
+
 test('reuses the preview PNG and invalidates only WebP when quality changes', async () => {
   const ui = setup();
   ui.send(selection('A', 1));
