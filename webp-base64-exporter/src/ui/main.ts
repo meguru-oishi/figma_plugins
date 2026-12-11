@@ -33,6 +33,7 @@ const result = getElement<HTMLDivElement>('result');
 const preview = getElement<HTMLImageElement>('preview');
 const size = getElement<HTMLParagraphElement>('size');
 const length = getElement<HTMLParagraphElement>('length');
+const dataDetails = getElement<HTMLDetailsElement>('data-details');
 const dataUrl = getElement<HTMLTextAreaElement>('data-url');
 const status = getElement<HTMLParagraphElement>('status');
 
@@ -190,11 +191,13 @@ copy.addEventListener('click', async () => {
         await navigator.clipboard.writeText(value);
       } catch (error) {
         if (generation !== currentGeneration) return;
+        dataDetails.open = true;
         dataUrl.focus();
         dataUrl.select();
         if (!document.execCommand('copy')) throw error;
       }
     } else {
+      dataDetails.open = true;
       dataUrl.focus();
       dataUrl.select();
       if (!document.execCommand('copy')) throw new Error('クリップボードにアクセスできません。');

@@ -6,7 +6,7 @@ type PluginMessage =
 
 let revision = 0;
 
-figma.showUI(__html__, { width: 400, height: 720, themeColors: true });
+figma.showUI(__html__, { width: 380, height: 720, themeColors: true });
 
 function sendSelection(): void {
   const selection = figma.currentPage.selection;
