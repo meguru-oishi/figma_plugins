@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" role="img" aria-labelledby="title">
+  <title id="title">WebP Base64 Exporter</title>
+  <defs>
+    <linearGradient id="icon-gradient" x1="4" y1="8" x2="124" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#BD18E8"/>
+      <stop offset="1" stop-color="#1737E8"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="19" fill="url(#icon-gradient)"/>
+  <g stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M41 37V24H87V37" stroke-width="3.5"/>
+    <path d="M41 71V81H87V71" stroke-width="3.5"/>
+    <path d="M53 94L47 101L53 108M75 94L81 101L75 108M68 92L60 110" stroke-width="3.5"/>
+  </g>
+  <text x="64" y="62" fill="#FFFFFF" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="800" letter-spacing="2">WEBP</text>
+</svg>
