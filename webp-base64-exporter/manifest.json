@@ -1,5 +1,6 @@
 {
   "name": "WebP Base64 Exporter",
+  "id": "1713125212848361114",
   "api": "1.0.0",
   "main": "dist/code.js",
   "ui": "dist/ui.html",
