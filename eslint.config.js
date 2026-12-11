@@ -15,7 +15,7 @@ module.exports = tseslint.config(
     ],
   },
   {
-    files: ['svg-link-exporter/src/plugin/**/*.ts'],
+    files: ['svg-link-exporter/src/plugin/**/*.ts', 'webp-base64-exporter/src/plugin/**/*.ts'],
     languageOptions: {
       parserOptions: {
         project: './tsconfig.json',

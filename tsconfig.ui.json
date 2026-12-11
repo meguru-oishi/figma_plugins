@@ -8,5 +8,5 @@
     "strict": true,
     "types": []
   },
-  "include": ["svg-link-exporter/src/ui/**/*.ts"]
+  "include": ["svg-link-exporter/src/ui/**/*.ts", "webp-base64-exporter/src/ui/**/*.ts"]
 }
