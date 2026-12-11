@@ -57,7 +57,10 @@
         <p id="size"></p>
         <p id="length"></p>
       </div>
-      <button id="copy" type="button" disabled>Data URLをコピー</button>
+      <div class="output-actions">
+        <button id="copy" type="button" disabled>Data URLをコピー</button>
+        <button id="download" type="button" disabled>WebPをダウンロード</button>
+      </div>
       <details id="data-details">
         <summary>Data URLの詳細</summary>
         <label class="details-label" for="data-url">Data URL</label>
@@ -69,15 +72,22 @@
 
   <dialog id="zoom-dialog" aria-labelledby="zoom-heading">
     <div class="zoom-header">
-      <h2 id="zoom-heading">拡大して比較 <span class="muted">100%</span></h2>
+      <h2 id="zoom-heading">拡大して比較</h2>
       <button id="close-zoom" class="text-button" type="button">閉じる</button>
     </div>
     <div class="zoom-controls" role="group" aria-label="比較画像">
       <button id="zoom-png" type="button" aria-pressed="true">元画像 PNG</button>
       <button id="zoom-webp" type="button" aria-pressed="false" disabled>変換後 WebP</button>
     </div>
-    <div class="zoom-viewport" tabindex="0" aria-label="画像の表示領域。スクロールして画像全体を確認できます">
-      <img id="zoom-image" alt="元画像のPNG、100%表示">
+    <div class="zoom-scale">
+      <button id="zoom-fit" type="button" aria-pressed="true">全体を表示</button>
+      <label for="zoom-range">表示倍率 <output id="zoom-value" for="zoom-range">100%</output></label>
+      <input id="zoom-range" type="range" min="10" max="100" step="10" value="100" aria-valuetext="100%">
+      <span id="zoom-fit-value" class="muted"></span>
+    </div>
+    <p id="zoom-status" role="status" aria-live="polite"></p>
+    <div id="zoom-viewport" class="zoom-viewport" data-mode="fit" tabindex="0" aria-label="画像の表示領域。拡大時はスクロールできます">
+      <img id="zoom-image" alt="元画像のPNG">
     </div>
   </dialog>
   <script type="module" src="./main.ts"></script>

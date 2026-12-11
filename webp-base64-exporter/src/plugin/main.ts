@@ -2,17 +2,29 @@ export {};
 
 type PluginMessage =
   | { type: 'ready' }
+  | { type: 'comparison'; open: boolean; nodeId: string; revision: number; width: number; animate: boolean }
   | { type: 'export'; requestId: number; nodeId: string; revision: number; scale: 1 | 2 };
 
 let revision = 0;
 let selectedRootId: string | null = null;
+let comparisonWidth: number | null = null;
+let resizeTimer: ReturnType<typeof setTimeout> | null = null;
 const relatedNodeIds = new Set<string>();
 
 figma.showUI(__html__, { width: 400, height: 370, themeColors: true });
 
+function stopResizeAnimation(): void {
+  if (resizeTimer !== null) clearTimeout(resizeTimer);
+  resizeTimer = null;
+}
+
 function sendSelection(): void {
   const selection = figma.currentPage.selection;
   const node = selection.length === 1 ? selection[0] : null;
+  if (node?.id !== selectedRootId) {
+    stopResizeAnimation();
+    comparisonWidth = null;
+  }
   selectedRootId = node?.id ?? null;
   relatedNodeIds.clear();
   if (node) {
@@ -31,7 +43,7 @@ function sendSelection(): void {
       }
     }
   }
-  figma.ui.resize(400, node ? 700 : 370);
+  figma.ui.resize(comparisonWidth ?? 400, node ? 700 : 370);
   figma.ui.postMessage({
     type: 'selection',
     revision,
@@ -89,6 +101,32 @@ figma.on('stylechange', () => {
 figma.ui.onmessage = async (message: PluginMessage) => {
   if (message.type === 'ready') {
     sendSelection();
+    return;
+  }
+  if (message.type === 'comparison') {
+    const selection = figma.currentPage.selection;
+    if (message.open && (selection.length !== 1 || selection[0].id !== message.nodeId || revision !== message.revision)) return;
+    if (message.open && (!Number.isFinite(message.width) || message.width < 70 || message.width > 800)) return;
+    stopResizeAnimation();
+    if (!message.open && message.animate && comparisonWidth !== null && comparisonWidth !== 400) {
+      const startWidth = comparisonWidth;
+      let step = 0;
+      const animate = (): void => {
+        step += 1;
+        const progress = step / 9;
+        comparisonWidth = Math.round(startWidth + (400 - startWidth) * (1 - (1 - progress) ** 3));
+        figma.ui.resize(comparisonWidth, figma.currentPage.selection.length === 1 ? 700 : 370);
+        if (step < 9) resizeTimer = setTimeout(animate, 20);
+        else {
+          comparisonWidth = null;
+          resizeTimer = null;
+        }
+      };
+      resizeTimer = setTimeout(animate, 20);
+      return;
+    }
+    comparisonWidth = message.open ? Math.round(message.width) : null;
+    figma.ui.resize(comparisonWidth ?? 400, selection.length === 1 ? 700 : 370);
     return;
   }
   if (message.type !== 'export') return;

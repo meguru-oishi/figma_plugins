@@ -21,15 +21,31 @@ function setup() {
   const source = fs.readFileSync(new URL('../src/plugin/main.ts', import.meta.url), 'utf8');
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.None } }).outputText;
   const messages = [];
+  const sizes = [];
+  const timers = new Map();
+  let nextTimer = 0;
   const handlers = {};
   const figma = {
     currentPage: createPage(),
     showUI() {},
     on(name, callback) { handlers[name] = callback; },
-    ui: { resize() {}, postMessage(message) { messages.push(message); } },
+    ui: { resize(width, height) { sizes.push([width, height]); }, postMessage(message) { messages.push(message); } },
   };
-  vm.runInNewContext(code, { figma, __html__: '', exports: {} });
-  return { figma, handlers, messages };
+  vm.runInNewContext(code, {
+    figma, __html__: '', exports: {},
+    setTimeout(callback) { const id = ++nextTimer; timers.set(id, callback); return id; },
+    clearTimeout(id) { timers.delete(id); },
+  });
+  return {
+    figma, handlers, messages, sizes,
+    runTimers() {
+      while (timers.size) {
+        const [id, callback] = timers.entries().next().value;
+        timers.delete(id);
+        callback();
+      }
+    },
+  };
 }
 
 function node(exportAsync, id = '1:1', parent = null) {
@@ -71,6 +87,49 @@ test('reports selection and exports PNG at the requested scale', async () => {
   assert.equal(messages.at(-1).count, 2);
   await figma.ui.onmessage({ type: 'export', requestId: 2, nodeId: '1:1', revision: 0, scale: 1 });
   assert.equal(messages.at(-1).type, 'export-error');
+});
+
+test('resizes comparison view, keeps its width on edits and ignores stale open requests', async () => {
+  const { figma, handlers, sizes } = setup();
+  const selected = node();
+  figma.currentPage.selection = [selected];
+  await figma.ui.onmessage({ type: 'ready' });
+  await figma.ui.onmessage({ type: 'comparison', open: true, nodeId: '1:1', revision: 0, width: 640 });
+  assert.deepEqual(sizes.at(-1), [640, 700]);
+  figma.currentPage.handlers.nodechange({ nodeChanges: [propertyChange(selected)] });
+  assert.deepEqual(sizes.at(-1), [640, 700]);
+  await figma.ui.onmessage({ type: 'comparison', open: false, nodeId: '1:1', revision: 1, width: 400 });
+  assert.deepEqual(sizes.at(-1), [400, 700]);
+
+  figma.currentPage.selection = [];
+  handlers.selectionchange();
+  await figma.ui.onmessage({ type: 'comparison', open: true, nodeId: '1:1', revision: 0 });
+  assert.deepEqual(sizes.at(-1), [400, 370]);
+  await figma.ui.onmessage({ type: 'comparison', open: false, nodeId: '1:1', revision: 0 });
+  assert.deepEqual(sizes.at(-1), [400, 370]);
+});
+
+test('animates the return width and cancels animation when selection changes', async () => {
+  const { figma, handlers, sizes, runTimers } = setup();
+  figma.currentPage.selection = [node()];
+  await figma.ui.onmessage({ type: 'ready' });
+  await figma.ui.onmessage({ type: 'comparison', open: true, nodeId: '1:1', revision: 0, width: 800, animate: false });
+  await figma.ui.onmessage({ type: 'comparison', open: false, nodeId: '1:1', revision: 0, width: 400, animate: true });
+  const before = sizes.length;
+  runTimers();
+  const frames = sizes.slice(before).map(([width]) => width);
+  assert.equal(frames.length, 9);
+  assert.equal(frames.at(-1), 400);
+  assert.ok(frames.every((width, index) => width >= 400 && width < (index ? frames[index - 1] : 800)));
+
+  await figma.ui.onmessage({ type: 'comparison', open: true, nodeId: '1:1', revision: 0, width: 800, animate: false });
+  await figma.ui.onmessage({ type: 'comparison', open: false, nodeId: '1:1', revision: 0, width: 400, animate: true });
+  figma.currentPage.selection = [];
+  handlers.selectionchange();
+  const count = sizes.length;
+  runTimers();
+  assert.equal(sizes.length, count);
+  assert.deepEqual(sizes.at(-1), [400, 370]);
 });
 
 test('reports unsupported nodes and export errors', async () => {

@@ -102,6 +102,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .text-button { width: auto; min-height: 28px; padding: 0 4px; border-color: transparent; color: var(--figma-color-text-brand, #0d66d0); background: transparent; }
 :focus-visible { outline: 2px solid var(--figma-color-border-selected, #0d66d0); outline-offset: 2px; }
 .result-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-bottom: 8px; color: var(--figma-color-text-secondary, var(--fallback-muted)); }
+.output-actions { display: flex; gap: 8px; }
 details { margin-top: 8px; }
 summary { padding: 8px 2px; color: var(--figma-color-text-secondary, var(--fallback-muted)); cursor: pointer; font-weight: 600; }
 .details-label { display: block; margin-bottom: 4px; }
@@ -116,13 +117,28 @@ dialog {
   border-radius: 8px;
   color: var(--figma-color-text, var(--fallback-text));
   background: var(--figma-color-bg, var(--fallback-bg));
+  transition: opacity 180ms ease;
 }
-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+dialog.is-opening, dialog.is-closing { opacity: 0; }
+dialog.is-closing { pointer-events: none; }
+dialog::backdrop { background: rgb(0 0 0 / 55%); transition: opacity 180ms ease; }
+dialog.is-opening::backdrop, dialog.is-closing::backdrop { opacity: 0; }
 .zoom-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .zoom-header h2 { margin: 0; }
 .zoom-controls { display: flex; gap: 8px; margin: 8px 0; }
 .zoom-controls button { min-height: 32px; }
 .zoom-controls button[aria-pressed="true"] { border-color: var(--figma-color-border-selected, #0d66d0); color: var(--figma-color-text-brand, #0d66d0); }
+.zoom-scale { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 12px; margin: 8px 0; }
+.zoom-scale button { grid-row: span 2; width: auto; min-height: 32px; }
+.zoom-scale button[aria-pressed="true"] { border-color: var(--figma-color-border-selected, #0d66d0); color: var(--figma-color-text-brand, #0d66d0); }
+.zoom-scale label { display: flex; justify-content: space-between; gap: 8px; color: var(--figma-color-text-secondary, var(--fallback-muted)); }
+.zoom-scale input[type="range"] { height: 24px; }
+.zoom-scale #zoom-fit-value { grid-column: 2; }
+.zoom-scale #zoom-fit-value:empty { display: none; }
+#zoom-status { margin-bottom: 8px; color: var(--figma-color-text-secondary, var(--fallback-muted)); overflow-wrap: anywhere; }
+#zoom-status[data-error="true"] { color: var(--figma-color-text-danger, var(--fallback-error)); }
 .zoom-viewport { height: min(60vh, 480px); overflow: auto; border: 1px solid var(--figma-color-border, var(--fallback-border)); border-radius: 6px; }
 .zoom-viewport img { display: block; max-width: none; }
-@media (prefers-reduced-motion: reduce) { button { transition: none; } }
+.zoom-viewport[data-mode="fit"] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
+.zoom-viewport[data-mode="fit"] img { max-width: 100%; max-height: 100%; }
+@media (prefers-reduced-motion: reduce) { button, dialog, dialog::backdrop { transition: none; } }

@@ -15,6 +15,7 @@ type UiMessage =
 
 type PluginMessage =
   | { type: 'ready' }
+  | { type: 'comparison'; open: boolean; nodeId: string; revision: number; width: number; animate: boolean }
   | { type: 'export'; requestId: number; nodeId: string; revision: number; scale: 1 | 2 };
 
 type PngPreview = {
@@ -44,6 +45,7 @@ const scaleInputs = document.querySelectorAll<HTMLInputElement>('input[name="sca
 scaleInputs.forEach((input) => { input.checked = input.value === '2'; });
 const generate = getElement<HTMLButtonElement>('generate');
 const copy = getElement<HTMLButtonElement>('copy');
+const download = getElement<HTMLButtonElement>('download');
 const result = getElement<HTMLDivElement>('result');
 const dimensions = getElement<HTMLParagraphElement>('dimensions');
 const size = getElement<HTMLParagraphElement>('size');
@@ -56,7 +58,13 @@ const closeZoom = getElement<HTMLButtonElement>('close-zoom');
 const zoomDialog = getElement<HTMLDialogElement>('zoom-dialog');
 const zoomPng = getElement<HTMLButtonElement>('zoom-png');
 const zoomWebp = getElement<HTMLButtonElement>('zoom-webp');
+const zoomFit = getElement<HTMLButtonElement>('zoom-fit');
+const zoomRange = getElement<HTMLInputElement>('zoom-range');
+const zoomValue = getElement<HTMLOutputElement>('zoom-value');
+const zoomFitValue = getElement<HTMLSpanElement>('zoom-fit-value');
+const zoomViewport = getElement<HTMLDivElement>('zoom-viewport');
 const zoomImage = getElement<HTMLImageElement>('zoom-image');
+const zoomStatus = getElement<HTMLParagraphElement>('zoom-status');
 
 const post = (message: PluginMessage): void => parent.postMessage({ pluginMessage: message }, '*');
 let selected: SelectionNode | null = null;
@@ -67,26 +75,92 @@ let png: PngPreview | null = null;
 let generation = 0;
 let activeConversion: { generation: number } | null = null;
 let hasGenerated = false;
+let autoGenerationPending = false;
+let qualityTimer: ReturnType<typeof setTimeout> | null = null;
+let zoomKind: 'png' | 'webp' = 'png';
+let zoomScroll: { left: number; top: number } | null = null;
+let closeTimer: ReturnType<typeof setTimeout> | null = null;
+let openingFrame: number | null = null;
 
 function setStatus(message: string, error = false): void {
   status.textContent = message;
   status.dataset.error = String(error);
+  zoomStatus.textContent = message;
+  zoomStatus.dataset.error = String(error);
 }
 
 function updateControls(): void {
-  generate.disabled = !png || pngRequestId !== null || activeConversion !== null;
+  generate.disabled = !png || pngRequestId !== null || activeConversion !== null || autoGenerationPending;
   generate.textContent = activeConversion?.generation === generation ? '生成中…' : hasGenerated ? 'WebPを再生成' : 'WebPを生成';
   copy.disabled = !dataUrl.value || activeConversion !== null;
+  download.disabled = !dataUrl.value || activeConversion !== null;
   openZoom.disabled = !png;
+  zoomPng.disabled = !png;
   zoomWebp.disabled = !dataUrl.value;
+  zoomFit.disabled = !png;
+  zoomRange.disabled = !png;
 }
 
 function showZoomImage(kind: 'png' | 'webp'): void {
-  if (!png || (kind === 'webp' && !dataUrl.value)) return;
-  zoomImage.src = kind === 'png' ? png.url : dataUrl.value;
-  zoomImage.alt = kind === 'png' ? '元画像のPNG、100%表示' : '変換後のWebP、100%表示';
+  zoomKind = kind;
+  const src = kind === 'png' ? png?.url : dataUrl.value;
+  zoomImage.hidden = !src;
+  if (src) zoomImage.src = src;
+  else zoomImage.removeAttribute('src');
+  zoomImage.alt = kind === 'png' ? '元画像のPNG' : '変換後のWebP';
   zoomPng.setAttribute('aria-pressed', String(kind === 'png'));
   zoomWebp.setAttribute('aria-pressed', String(kind === 'webp'));
+}
+
+function updateZoomScale(): void {
+  if (!png) return;
+  if (zoomViewport.dataset.mode === 'fit') {
+    if (!zoomViewport.clientWidth || !zoomViewport.clientHeight) return;
+    const fit = Math.min(1, zoomViewport.clientWidth / png.width, zoomViewport.clientHeight / png.height) * 100;
+    const fitPercent = Math.floor(fit * 100) / 100;
+    zoomRange.value = String(Math.max(10, Math.min(100, Math.round(fit / 10) * 10)));
+    zoomFitValue.textContent = `全体表示: ${fitPercent}%`;
+    zoomImage.style.width = '';
+  } else {
+    zoomFitValue.textContent = '';
+    zoomImage.style.width = `${png.width * Number(zoomRange.value) / 100}px`;
+  }
+  zoomValue.value = `${zoomRange.value}%`;
+  zoomRange.setAttribute('aria-valuetext', zoomValue.value);
+}
+
+function setZoomMode(mode: 'fit' | 'custom'): void {
+  zoomViewport.dataset.mode = mode;
+  zoomFit.setAttribute('aria-pressed', String(mode === 'fit'));
+  updateZoomScale();
+}
+
+function closeZoomDialog(immediate = false): void {
+  if (!zoomDialog.open) return;
+  if (openingFrame !== null) {
+    window.cancelAnimationFrame(openingFrame);
+    openingFrame = null;
+  }
+  zoomDialog.classList.remove('is-opening');
+  if (closeTimer !== null) {
+    if (!immediate) return;
+    clearTimeout(closeTimer);
+    closeTimer = null;
+  }
+  const animate = !immediate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (animate) {
+    zoomDialog.classList.add('is-closing');
+    closeTimer = setTimeout(() => {
+      closeTimer = null;
+      zoomDialog.close();
+      zoomDialog.classList.remove('is-closing');
+    }, 220);
+  } else {
+    zoomDialog.close();
+    zoomDialog.classList.remove('is-closing');
+  }
+  zoomScroll = null;
+  if (selected) post({ type: 'comparison', open: false, nodeId: selected.id, revision, width: 400, animate });
 }
 
 function clearWebp(): void {
@@ -101,13 +175,16 @@ function clearWebp(): void {
   size.textContent = '';
   length.textContent = '';
   result.hidden = true;
-  if (zoomDialog.open) showZoomImage('png');
+  if (zoomDialog.open) showZoomImage(zoomKind);
   updateControls();
 }
 
-function clearPng(): void {
+function clearPng(keepComparison = false): void {
   pngRequestId = null;
-  if (zoomDialog.open) zoomDialog.close();
+  if (keepComparison && zoomDialog.open && !zoomImage.hidden) {
+    zoomScroll = { left: zoomViewport.scrollLeft, top: zoomViewport.scrollTop };
+  }
+  if (!keepComparison) closeZoomDialog(true);
   zoomImage.removeAttribute('src');
   if (png) URL.revokeObjectURL(png.url);
   png = null;
@@ -168,10 +245,16 @@ async function convertToWebp(bytes: Uint8Array, imageQuality: number): Promise<s
 }
 
 function updateSelection(message: Extract<UiMessage, { type: 'selection' }>): void {
-  clearPng();
+  const sameNode = !!selected && !!message.node && selected.id === message.node.id &&
+    selected.exportable && message.node.exportable && message.count === 1;
+  const regenerate = sameNode && (hasGenerated || activeConversion?.generation === generation || autoGenerationPending);
+  if (!sameNode) {
+    cancelAutoGeneration();
+    hasGenerated = false;
+  }
+  clearPng(sameNode);
   selected = message.node;
   revision = message.revision;
-  hasGenerated = false;
   comparison.hidden = message.count !== 1 || !selected?.exportable;
   if (message.count === 0) {
     selectionText.textContent = 'レイヤーを選択してください';
@@ -187,6 +270,8 @@ function updateSelection(message: Extract<UiMessage, { type: 'selection' }>): vo
     if (selected.exportable) requestPng();
     else setStatus('このレイヤーは画像として書き出せません。', true);
   }
+  if (regenerate) queueAutoGeneration(0);
+  if (sameNode && zoomDialog.open && closeTimer === null) resizeComparison();
   updateControls();
 }
 
@@ -201,15 +286,18 @@ async function handlePng(message: Extract<UiMessage, { type: 'png' | 'export-err
     if (message.requestId !== pngRequestId) return;
     if (!image.naturalWidth || !image.naturalHeight) throw new Error('画像のサイズが不正です。');
     png = { bytes, url, width: image.naturalWidth, height: image.naturalHeight };
+    updateZoomScale();
     url = null;
     pngPreview.src = png.url;
     pngPreview.hidden = false;
     pngPlaceholder.hidden = true;
     pngSize.textContent = `${png.bytes.byteLength.toLocaleString()} bytes`;
-    setStatus(activeConversion ? '前の変換処理の完了を待っています。' : 'WebPを生成できます。');
+    if (zoomDialog.open) showZoomImage(zoomKind);
+    setStatus(autoGenerationPending ? 'WebPを更新中です。' : activeConversion ? '前の変換処理の完了を待っています。' : 'WebPを生成できます。');
   } catch (error) {
     if (message.requestId === pngRequestId) {
       const detail = error instanceof Error ? error.message : String(error);
+      cancelAutoGeneration();
       pngPlaceholder.textContent = '取得失敗';
       setStatus(`PNGの取得に失敗しました: ${detail} レイヤーを再選択するか、解像度を変更してください。`, true);
     }
@@ -218,6 +306,7 @@ async function handlePng(message: Extract<UiMessage, { type: 'png' | 'export-err
     if (message.requestId === pngRequestId) {
       pngRequestId = null;
       updateControls();
+      startAutoGeneration();
     }
   }
 }
@@ -233,20 +322,48 @@ quality.addEventListener('input', () => {
   qualityValue.value = `${quality.value}%`;
   quality.setAttribute('aria-valuetext', qualityValue.value);
   clearWebp();
-  if (png) setStatus(activeConversion ? '設定が変更されました。処理の完了後に再生成してください。' : '画質を変更しました。WebPを生成してください。');
+  if (selected?.exportable && (png || pngRequestId !== null)) {
+    queueAutoGeneration(250);
+    setStatus('画質を変更しました。WebPを更新します。');
+  }
 });
 
 scaleInputs.forEach((input) => input.addEventListener('change', () => {
   if (!input.checked) return;
+  const regenerate = hasGenerated || activeConversion?.generation === generation || autoGenerationPending;
   clearPng();
   requestPng();
+  if (regenerate) queueAutoGeneration(0);
 }));
 
-generate.addEventListener('click', async () => {
+function cancelAutoGeneration(): void {
+  if (qualityTimer !== null) clearTimeout(qualityTimer);
+  qualityTimer = null;
+  autoGenerationPending = false;
+}
+
+function queueAutoGeneration(delay: number): void {
+  if (qualityTimer !== null) clearTimeout(qualityTimer);
+  autoGenerationPending = true;
+  qualityTimer = setTimeout(() => {
+    qualityTimer = null;
+    startAutoGeneration();
+  }, delay);
+  updateControls();
+}
+
+function startAutoGeneration(): void {
+  if (!autoGenerationPending || qualityTimer !== null || !png || pngRequestId !== null || activeConversion) return;
+  autoGenerationPending = false;
+  void generateWebp();
+}
+
+async function generateWebp(): Promise<void> {
   if (!png || activeConversion) return;
   const imageQuality = Number(quality.value) / 100;
   if (!Number.isFinite(imageQuality) || imageQuality < 0.1 || imageQuality > 1) {
     setStatus('画質の設定が不正です。', true);
+    updateControls();
     return;
   }
   clearWebp();
@@ -272,6 +389,7 @@ generate.addEventListener('click', async () => {
     length.textContent = `Base64: ${base64.length.toLocaleString()}文字`;
     result.hidden = false;
     hasGenerated = true;
+    if (zoomDialog.open) showZoomImage(zoomKind);
     setStatus('WebPを生成しました。');
   } catch (error) {
     if (conversion.generation === generation) {
@@ -281,25 +399,78 @@ generate.addEventListener('click', async () => {
     }
   } finally {
     activeConversion = null;
-    if (conversion.generation !== generation && png && pngRequestId === null) setStatus('設定または選択が変更されました。WebPを生成してください。');
     updateControls();
+    startAutoGeneration();
   }
+}
+
+generate.addEventListener('click', () => {
+  cancelAutoGeneration();
+  return generateWebp();
 });
 
+function resizeComparison(): void {
+  if (!selected) return;
+  const screenWidth = window.screen.availWidth;
+  const width = screenWidth > 0 ? Math.max(70, Math.min(800, screenWidth - 80)) : 800;
+  post({ type: 'comparison', open: true, nodeId: selected.id, revision, width, animate: false });
+}
+
 openZoom.addEventListener('click', () => {
-  if (!png) return;
+  if (!png || !selected) return;
   showZoomImage('png');
+  const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (animate) zoomDialog.classList.add('is-opening');
   zoomDialog.showModal();
+  setZoomMode('fit');
+  resizeComparison();
+  if (animate) {
+    openingFrame = window.requestAnimationFrame(() => {
+      openingFrame = window.requestAnimationFrame(() => {
+        openingFrame = null;
+        zoomDialog.classList.remove('is-opening');
+      });
+    });
+  }
 });
-closeZoom.addEventListener('click', () => zoomDialog.close());
+closeZoom.addEventListener('click', () => closeZoomDialog());
 zoomDialog.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     event.preventDefault();
-    zoomDialog.close();
+    closeZoomDialog();
   }
 });
 zoomPng.addEventListener('click', () => showZoomImage('png'));
 zoomWebp.addEventListener('click', () => showZoomImage('webp'));
+zoomFit.addEventListener('click', () => setZoomMode('fit'));
+zoomRange.addEventListener('input', () => setZoomMode('custom'));
+window.addEventListener('resize', () => {
+  if (zoomDialog.open && zoomViewport.dataset.mode === 'fit') updateZoomScale();
+});
+zoomImage.addEventListener('load', () => {
+  if (!zoomScroll || zoomImage.hidden) return;
+  zoomViewport.scrollLeft = zoomScroll.left;
+  zoomViewport.scrollTop = zoomScroll.top;
+  zoomScroll = null;
+});
+
+download.addEventListener('click', () => {
+  if (!dataUrl.value || !selected || activeConversion) return;
+  const filename = Array.from(selected.name, (char) => char.charCodeAt(0) < 32 ? '_' : char)
+    .join('').replace(/[\\/:*?"<>|]/g, '_').trim().replace(/[. ]+$/g, '') || 'image';
+  const anchor = document.createElement('a');
+  try {
+    anchor.href = dataUrl.value;
+    anchor.download = `${filename}.webp`;
+    document.body.appendChild(anchor);
+    anchor.click();
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    setStatus(`ダウンロードに失敗しました: ${detail}`, true);
+  } finally {
+    anchor.remove();
+  }
+});
 
 copy.addEventListener('click', async () => {
   const value = dataUrl.value;
