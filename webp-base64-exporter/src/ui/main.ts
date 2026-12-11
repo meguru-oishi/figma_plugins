@@ -41,6 +41,7 @@ const webpSize = getElement<HTMLParagraphElement>('webp-size');
 const quality = getElement<HTMLInputElement>('quality');
 const qualityValue = getElement<HTMLOutputElement>('quality-value');
 const scaleInputs = document.querySelectorAll<HTMLInputElement>('input[name="scale"]');
+scaleInputs.forEach((input) => { input.checked = input.value === '2'; });
 const generate = getElement<HTMLButtonElement>('generate');
 const copy = getElement<HTMLButtonElement>('copy');
 const result = getElement<HTMLDivElement>('result');

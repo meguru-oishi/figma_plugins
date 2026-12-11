@@ -5,12 +5,32 @@ type PluginMessage =
   | { type: 'export'; requestId: number; nodeId: string; revision: number; scale: 1 | 2 };
 
 let revision = 0;
+let selectedRootId: string | null = null;
+const relatedNodeIds = new Set<string>();
 
 figma.showUI(__html__, { width: 400, height: 370, themeColors: true });
 
 function sendSelection(): void {
   const selection = figma.currentPage.selection;
   const node = selection.length === 1 ? selection[0] : null;
+  selectedRootId = node?.id ?? null;
+  relatedNodeIds.clear();
+  if (node) {
+    let ancestor: BaseNode | null = node;
+    while (ancestor) {
+      relatedNodeIds.add(ancestor.id);
+      ancestor = ancestor.parent;
+    }
+    const pending: SceneNode[] = [node];
+    while (pending.length > 0) {
+      const current = pending.pop();
+      if (!current) continue;
+      relatedNodeIds.add(current.id);
+      if ('children' in current) {
+        for (const child of current.children) pending.push(child);
+      }
+    }
+  }
   figma.ui.resize(400, node ? 700 : 370);
   figma.ui.postMessage({
     type: 'selection',
@@ -34,19 +54,13 @@ figma.on('selectionchange', () => {
 });
 
 function handleNodeChanges(event: NodeChangeEvent): void {
-  const selection = figma.currentPage.selection;
-  if (selection.length !== 1) return;
-  const selected = selection[0];
+  if (!selectedRootId) return;
   const affected = event.nodeChanges.some((change) => {
-    if (change.type === 'DELETE' || !('parent' in change.node)) return true;
-    let node: BaseNode | null = change.node;
+    if (relatedNodeIds.has(change.node.id)) return true;
+    if (change.type === 'DELETE' || !('parent' in change.node)) return false;
+    let node: BaseNode | null = change.node.parent;
     while (node) {
-      if (node.id === selected.id) return true;
-      node = node.parent;
-    }
-    node = selected.parent;
-    while (node) {
-      if (node.id === change.id) return true;
+      if (node.id === selectedRootId) return true;
       node = node.parent;
     }
     return false;
@@ -63,6 +77,8 @@ figma.on('currentpagechange', () => {
   watchedPage.off('nodechange', handleNodeChanges);
   watchedPage = figma.currentPage;
   watchedPage.on('nodechange', handleNodeChanges);
+  revision += 1;
+  sendSelection();
 });
 figma.on('stylechange', () => {
   if (figma.currentPage.selection.length !== 1) return;

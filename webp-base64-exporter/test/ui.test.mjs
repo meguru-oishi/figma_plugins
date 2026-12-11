@@ -99,7 +99,9 @@ test('reuses the preview PNG and invalidates only WebP when quality changes', as
   ui.send(selection('A', 1));
   const request = ui.messages.at(-1);
   assert.equal(request.type, 'export');
-  assert.equal(request.scale, 1);
+  assert.equal(ui.scale1.checked, false);
+  assert.equal(ui.scale2.checked, true);
+  assert.equal(request.scale, 2);
   ui.send({ type: 'png', requestId: request.requestId, bytes: new Uint8Array([1, 2, 3]) });
   await tick();
   assert.equal(ui.element('generate').disabled, false);
@@ -126,11 +128,11 @@ test('discards stale PNGs and requests a new scale', async () => {
   const ui = setup();
   ui.send(selection('A', 1));
   const first = ui.messages.at(-1);
-  ui.scale1.checked = false;
-  ui.scale2.checked = true;
-  ui.scale2.dispatch('change');
+  ui.scale1.checked = true;
+  ui.scale2.checked = false;
+  ui.scale1.dispatch('change');
   const second = ui.messages.at(-1);
-  assert.equal(second.scale, 2);
+  assert.equal(second.scale, 1);
   ui.send({ type: 'png', requestId: first.requestId, bytes: new Uint8Array([1]) });
   await tick();
   assert.equal(ui.element('generate').disabled, true);
