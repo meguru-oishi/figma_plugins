@@ -14,7 +14,7 @@ function setup() {
     currentPage: { selection: [] },
     showUI() {},
     on(name, callback) { handlers[name] = callback; },
-    ui: { postMessage(message) { messages.push(message); } },
+    ui: { resize() {}, postMessage(message) { messages.push(message); } },
   };
   vm.runInNewContext(code, { figma, __html__: '', exports: {} });
   return { figma, handlers, messages };
