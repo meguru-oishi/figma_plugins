@@ -10,14 +10,19 @@ function setup() {
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.None } }).outputText;
   const messages = [];
   const handlers = {};
+  const pageHandlers = {};
   const figma = {
-    currentPage: { selection: [] },
+    currentPage: {
+      selection: [],
+      on(name, callback) { pageHandlers[name] = callback; },
+      off(name) { delete pageHandlers[name]; },
+    },
     showUI() {},
     on(name, callback) { handlers[name] = callback; },
     ui: { resize() {}, postMessage(message) { messages.push(message); } },
   };
   vm.runInNewContext(code, { figma, __html__: '', exports: {} });
-  return { figma, handlers, messages };
+  return { figma, handlers, pageHandlers, messages };
 }
 
 function node(exportAsync) {
@@ -73,4 +78,18 @@ test('discards an export when selection changes during the request', async () =>
   await pending;
   assert.equal(messages.at(-1).type, 'export-error');
   assert.equal(messages.at(-1).requestId, 1);
+});
+
+test('invalidates selected content changes without refreshing for unrelated edits', async () => {
+  const { figma, pageHandlers, handlers, messages } = setup();
+  const selected = node(async () => new Uint8Array([1]));
+  figma.currentPage.selection = [selected];
+  pageHandlers.nodechange({ nodeChanges: [{ type: 'PROPERTY_CHANGE', id: 'other', node: { id: 'other', parent: null } }] });
+  assert.equal(messages.length, 0);
+  pageHandlers.nodechange({ nodeChanges: [{ type: 'PROPERTY_CHANGE', id: 'child', node: { id: 'child', parent: selected } }] });
+  assert.equal(messages.at(-1).revision, 1);
+  handlers.stylechange();
+  assert.equal(messages.at(-1).revision, 2);
+  await figma.ui.onmessage({ type: 'export', requestId: 1, nodeId: selected.id, revision: 0, scale: 1 });
+  assert.equal(messages.at(-1).type, 'export-error');
 });

@@ -33,6 +33,43 @@ figma.on('selectionchange', () => {
   sendSelection();
 });
 
+function handleNodeChanges(event: NodeChangeEvent): void {
+  const selection = figma.currentPage.selection;
+  if (selection.length !== 1) return;
+  const selected = selection[0];
+  const affected = event.nodeChanges.some((change) => {
+    if (change.type === 'DELETE' || !('parent' in change.node)) return true;
+    let node: BaseNode | null = change.node;
+    while (node) {
+      if (node.id === selected.id) return true;
+      node = node.parent;
+    }
+    node = selected.parent;
+    while (node) {
+      if (node.id === change.id) return true;
+      node = node.parent;
+    }
+    return false;
+  });
+  if (affected) {
+    revision += 1;
+    sendSelection();
+  }
+}
+
+let watchedPage = figma.currentPage;
+watchedPage.on('nodechange', handleNodeChanges);
+figma.on('currentpagechange', () => {
+  watchedPage.off('nodechange', handleNodeChanges);
+  watchedPage = figma.currentPage;
+  watchedPage.on('nodechange', handleNodeChanges);
+});
+figma.on('stylechange', () => {
+  if (figma.currentPage.selection.length !== 1) return;
+  revision += 1;
+  sendSelection();
+});
+
 figma.ui.onmessage = async (message: PluginMessage) => {
   if (message.type === 'ready') {
     sendSelection();
