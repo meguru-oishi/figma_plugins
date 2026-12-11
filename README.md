@@ -16,6 +16,10 @@ Figmaのレイヤー名と任意のベースURLからリンクを生成し、リ
 
 使い方の詳細は[プラグインのREADME](./svg-link-exporter/README.md)を参照してください。
 
+### [WebP Base64 Exporter](./webp-base64-exporter/)
+
+選択したレイヤーをWebPに変換し、Base64 Data URLとしてコピーします。詳細は[プラグインのREADME](./webp-base64-exporter/README.md)を参照してください。
+
 ## Development
 
 ### 必要な環境
@@ -52,6 +56,7 @@ npm run watch
 | コマンド | 内容 |
 | --- | --- |
 | `npm run build` | 型チェックと本番ビルド |
+| `npm run build:webp` | WebP Base64 Exporterの型チェックと本番ビルド |
 | `npm run dev` | ファイル変更を監視してビルド |
 | `npm run lint` | ESLintによるコード検査 |
 | `npm run lint:fix` | ESLintで修正可能な問題を自動修正 |

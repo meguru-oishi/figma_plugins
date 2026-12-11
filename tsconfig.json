@@ -12,5 +12,5 @@
       "./node_modules/@figma"
     ]
   },
-  "include": ["svg-link-exporter/src/plugin/**/*.ts"]
+  "include": ["svg-link-exporter/src/plugin/**/*.ts", "webp-base64-exporter/src/plugin/**/*.ts"]
 }

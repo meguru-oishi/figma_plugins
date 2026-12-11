@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title>WebP Base64 Exporter</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main>
+    <section aria-labelledby="selection-heading">
+      <h1 id="selection-heading">選択レイヤー</h1>
+      <p id="selection" aria-live="polite">レイヤーを選択してください</p>
+    </section>
+
+    <section id="comparison" aria-labelledby="comparison-heading" hidden>
+      <div class="section-heading">
+        <h2 id="comparison-heading">比較プレビュー</h2>
+        <button id="open-zoom" class="text-button" type="button" aria-haspopup="dialog" disabled>拡大して比較</button>
+      </div>
+      <div class="comparison-grid">
+        <div class="comparison-item">
+          <div class="preview"><img id="png-preview" alt="元画像のPNGプレビュー" hidden><span id="png-placeholder">PNGを取得中…</span></div>
+          <p class="preview-label">元画像 <strong>PNG</strong></p>
+          <p id="png-size" class="muted"></p>
+        </div>
+        <div class="comparison-item">
+          <div class="preview"><img id="webp-preview" alt="変換後のWebPプレビュー" hidden><span id="webp-placeholder">未生成</span></div>
+          <p class="preview-label">変換後 <strong>WebP</strong></p>
+          <p id="webp-size" class="muted"></p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="settings-heading">
+      <h2 id="settings-heading">変換設定</h2>
+      <div class="settings-grid">
+        <div class="field quality-field">
+          <label for="quality">画質 <output id="quality-value" for="quality">80%</output></label>
+          <input id="quality" type="range" min="10" max="100" step="10" value="80" aria-valuetext="80%">
+        </div>
+        <fieldset class="field scale-field">
+          <legend>解像度</legend>
+          <div class="segmented">
+            <label><input type="radio" name="scale" value="1" checked><span>1x</span></label>
+            <label><input type="radio" name="scale" value="2"><span>2x</span></label>
+          </div>
+        </fieldset>
+      </div>
+      <button id="generate" class="primary" type="button" disabled>WebPを生成</button>
+    </section>
+
+    <section aria-labelledby="output-heading">
+      <h2 id="output-heading">出力結果</h2>
+      <div id="result" class="result-meta" hidden>
+        <p id="dimensions"></p>
+        <p id="size"></p>
+        <p id="length"></p>
+      </div>
+      <button id="copy" type="button" disabled>Data URLをコピー</button>
+      <details id="data-details">
+        <summary>Data URLの詳細</summary>
+        <label class="details-label" for="data-url">Data URL</label>
+        <textarea id="data-url" rows="4" readonly></textarea>
+      </details>
+    </section>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+
+  <dialog id="zoom-dialog" aria-labelledby="zoom-heading">
+    <div class="zoom-header">
+      <h2 id="zoom-heading">拡大して比較 <span class="muted">100%</span></h2>
+      <button id="close-zoom" class="text-button" type="button">閉じる</button>
+    </div>
+    <div class="zoom-controls" role="group" aria-label="比較画像">
+      <button id="zoom-png" type="button" aria-pressed="true">元画像 PNG</button>
+      <button id="zoom-webp" type="button" aria-pressed="false" disabled>変換後 WebP</button>
+    </div>
+    <div class="zoom-viewport" tabindex="0" aria-label="画像の表示領域。スクロールして画像全体を確認できます">
+      <img id="zoom-image" alt="元画像のPNG、100%表示">
+    </div>
+  </dialog>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
