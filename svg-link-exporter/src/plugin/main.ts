@@ -8,7 +8,7 @@ type PluginMessage =
   | { type: 'set-link-kind'; nodeId: string; kind: LinkKind }
   | { type: 'set-all-link-kinds'; nodeIds: string[]; kind: LinkKind }
   | { type: 'set-svg-label'; nodeIds: string[]; label: string }
-  | { type: 'export-svg' }
+  | { type: 'export-svg'; svgIdAttribute: boolean }
   | { type: 'close' };
 
 type LinkKind = 'link' | 'anchor';
@@ -204,7 +204,7 @@ function addSvgAccessibility(svg: string, label: string): string {
   return svg.replace(/<svg\b/, `<svg aria-label="${escapeXml(trimmedLabel)}"`);
 }
 
-async function exportSelection(): Promise<void> {
+async function exportSelection(svgIdAttribute: boolean): Promise<void> {
   const selection = selectedNodes();
   let requiresBaseUrl = false;
   selection.forEach((root) => {
@@ -228,7 +228,7 @@ async function exportSelection(): Promise<void> {
     const svg = await node.exportAsync({
       format: 'SVG_STRING',
       svgOutlineText: true,
-      svgIdAttribute: false,
+      svgIdAttribute,
     });
     files.push({
       name: safeFilename(node.name),
@@ -279,7 +279,7 @@ figma.ui.onmessage = async (msg: PluginMessage) => {
     sendSelectionState();
   }
 
-  if (msg.type === 'export-svg') await exportSelection();
+  if (msg.type === 'export-svg') await exportSelection(msg.svgIdAttribute);
   if (msg.type === 'close') figma.closePlugin();
 };
 

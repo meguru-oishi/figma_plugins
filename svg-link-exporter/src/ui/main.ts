@@ -38,7 +38,7 @@ type PluginMessage =
   | { type: 'set-link-kind'; nodeId: string; kind: LinkKind }
   | { type: 'set-all-link-kinds'; nodeIds: string[]; kind: LinkKind }
   | { type: 'set-svg-label'; nodeIds: string[]; label: string }
-  | { type: 'export-svg' };
+  | { type: 'export-svg'; svgIdAttribute: boolean };
 
 function getElement<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -53,6 +53,7 @@ const main = document.querySelector<HTMLElement>('main');
 if (!main) throw new Error('Missing UI element: main');
 const bulkOptions = getElement<HTMLFieldSetElement>('bulk-options');
 const baseUrl = getElement<HTMLInputElement>('base-url');
+const svgIdAttribute = getElement<HTMLInputElement>('svg-id-attribute');
 const exportButton = getElement<HTMLButtonElement>('export');
 const exportLabel = getElement<HTMLSpanElement>('export-label');
 const status = getElement<HTMLDivElement>('status');
@@ -327,7 +328,7 @@ exportButton.onclick = () => {
   exportButton.disabled = true;
   exportLabel.textContent = 'SVGを生成中…';
   setStatus('リンク領域を組み込んでいます…', 'progress');
-  post({ type: 'export-svg' });
+  post({ type: 'export-svg', svgIdAttribute: svgIdAttribute.checked });
 };
 
 window.onmessage = (event: MessageEvent<{ pluginMessage?: UiMessage }>) => {
